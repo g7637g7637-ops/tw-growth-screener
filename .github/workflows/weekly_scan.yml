@@ -1,0 +1,133 @@
+name: Weekly TW Growth Stock Scan (v3.1)
+
+on:
+  schedule:
+    # Every Saturday 08:40 Asia/Taipei (UTC+8) = 00:40 UTC
+    - cron: '40 0 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-tw-growth-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Run v3.1 full-market cold-start scan
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          mkdir -p outputs
+          rm -f outputs/scan_result.json outputs/track_result.json outputs/weekly_report_v3_1.md outputs/weekly_report_v3_1.html outputs/scan_stderr.log outputs/scan_exit_code.txt outputs/run_meta.json
+          set +e
+          python3 growth_screener.py scan \
+            --config config/v3_1_rules.json \
+            --out outputs/scan_result.json \
+            --top-enrich 35 \
+            2> outputs/scan_stderr.log
+          rc=$?
+          set -e
+          echo "$rc" > outputs/scan_exit_code.txt
+          cat outputs/scan_stderr.log
+          echo "SCAN_EXIT_CODE=$rc"
+
+      - name: Generate track and weekly reports when scan succeeded
+        run: |
+          rc=$(cat outputs/scan_exit_code.txt)
+          if [ "$rc" -eq 0 ] && [ -f outputs/scan_result.json ]; then
+            python3 growth_screener.py track \
+              --history weekly_picks_history.json \
+              --out outputs/track_result.json
+            python3 report_generator.py \
+              --scan outputs/scan_result.json \
+              --track outputs/track_result.json \
+              --history weekly_picks_history.json \
+              --archive legacy_v1_archive.json \
+              --out-md outputs/weekly_report_v3_1.md \
+              --out-html outputs/weekly_report_v3_1.html
+          else
+            echo "Skipping track/report generation because scan_exit_code=$rc"
+          fi
+
+      - name: Write run metadata JSON
+        env:
+          GH_RUN_ID: ${{ github.run_id }}
+          GH_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os
+
+          rc = int(open("outputs/scan_exit_code.txt", encoding="utf-8").read().strip())
+          meta = {
+              "run_id": os.environ.get("GH_RUN_ID", ""),
+              "run_url": os.environ.get("GH_RUN_URL", ""),
+              "event_name": os.environ.get("GH_EVENT", ""),
+              "run_timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+              "scan_exit_code": rc,
+              "latest_trade_date": None,
+              "engine_version": "3.1",
+              "market_regime": None,
+              "recommended_pick_cap": None,
+              "data_integrity_status": None,
+              "macro_degraded": None,
+              "finmind_rate_limited_count": None,
+              "core_observation_codes": [],
+          }
+          if os.path.exists("outputs/scan_result.json"):
+              scan = json.load(open("outputs/scan_result.json", encoding="utf-8"))
+              di = scan.get("data_integrity") or {}
+              mr = scan.get("market_regime") or {}
+              meta.update({
+                  "latest_trade_date": scan.get("latest_trade_date"),
+                  "engine_version": scan.get("engine_version") or scan.get("schema_version") or "3.1",
+                  "market_regime": mr.get("regime"),
+                  "recommended_pick_cap": mr.get("recommended_pick_cap"),
+                  "data_integrity_status": di.get("status"),
+                  "macro_degraded": di.get("macro_degraded"),
+                  "finmind_rate_limited_count": di.get("finmind_rate_limited_count"),
+                  "core_observation_codes": [x.get("code") for x in (scan.get("core_observation_top3") or [])],
+              })
+          with open("outputs/run_meta.json", "w", encoding="utf-8") as f:
+              json.dump(meta, f, ensure_ascii=False, indent=2)
+          print(json.dumps(meta, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Commit and push outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A outputs/
+          if git diff --cached --quiet; then
+            echo "No changes in outputs/ to commit."
+          else
+            rc=$(cat outputs/scan_exit_code.txt)
+            ts=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+            git commit -m "chore(scan): update weekly v3.1 outputs (${ts}, rc=${rc}) [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Fail job on unexpected scan exit code
+        run: |
+          rc=$(cat outputs/scan_exit_code.txt)
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+            echo "Scan failed with unexpected exit code: $rc"
+            exit "$rc"
+          fi

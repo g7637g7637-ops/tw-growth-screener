@@ -1,0 +1,8 @@
+{
+  "schema_version": "3.1",
+  "engine_version": "3.1",
+  "strategy": "臺股未來6-12個月前3名成長股（均衡動能成長型）",
+  "legacy_archive": "legacy_v1_archive.json",
+  "weeks": [],
+  "updated_at": "2026-12-27T22:14:40.431107+08:00"
+}

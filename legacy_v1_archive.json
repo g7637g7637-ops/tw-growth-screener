@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0-archive",
+  "archived_engine_version": "1.0",
+  "archived_at": "2026-12-27T22:14:40.431107+08:00",
+  "archived_reason": "Isolated v1.0 baseline records from v3.1 backtest ledger",
+  "strategy": "臺股未來6-12個月前3名成長股（均衡動能成長型）",
+  "original_updated_at": "2026-12-27T17:41:22.320479+08:00",
+  "weeks": [
+    {
+      "week_date": "2026-12-27",
+      "trade_date": "2026-12-24",
+      "taiex_close": 38040.02,
+      "report_doc_url": "https://docs.google.com/document/d/1sGeO_SyVUjMUHk_aL4ROpD1vhKiuMI3I8m_6I9iTs6k/edit",
+      "picks": [
+        {
+          "rank": 1,
+          "code": "6446",
+          "name": "藥華藥",
+          "market": "TWSE",
+          "industry": "生技醫療業（創新新藥）",
+          "entry_price": 1440.0,
+          "quant_score": 84.57,
+          "core_catalyst": "Ropeg PV+ET雙適應症美日放量與美國筆型注射器推廣",
+          "invalidation_price": 1220.0
+        },
+        {
+          "rank": 2,
+          "code": "6782",
+          "name": "視陽",
+          "market": "TWSE",
+          "industry": "生技醫療業（矽水膠隱形眼鏡）",
+          "entry_price": 361.0,
+          "quant_score": 71.88,
+          "core_catalyst": "彩拋訂單滿載、2027 Q1月產能拉升至8,000萬片與啟動三廠",
+          "invalidation_price": 298.0
+        },
+        {
+          "rank": 3,
+          "code": "6691",
+          "name": "洋基工程",
+          "market": "TWSE",
+          "industry": "其他電子業（半導體無塵室工程）",
+          "entry_price": 575.0,
+          "quant_score": 60.47,
+          "core_catalyst": "在手訂單591.92億創高、潛在520億案源與2027熊本二廠貢獻",
+          "invalidation_price": 505.0
+        }
+      ],
+      "engine_version": "1.0"
+    }
+  ]
+}

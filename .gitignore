@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+fm_cache*/
+*.log
+growth_screener_v3_0_backup.py
+scan_v3_1_*.json
+track_v3_1*.json
+weekly_report_v3_1.md
+weekly_report_v3_1.html
+!outputs/
+!outputs/**

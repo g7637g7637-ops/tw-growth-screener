@@ -1,0 +1,86 @@
+{
+  "_comment": "臺股未來成長股量化引擎 v3.1 規則設定檔（零相依 JSON 格式，等同 YAML 外部化設定）",
+  "engine_version": "3.1",
+  "m1_diversification": {
+    "_comment": "M1: 二級細分產業上限 1 檔；一級產業上限 2 檔且第 2 檔須滿足近 60 日還原日報酬相關係數 < 0.65",
+    "max_per_sub_industry": 1,
+    "max_per_industry": 2,
+    "corr_60d_max": 0.65,
+    "corr_window_days": 60,
+    "corr_min_overlap_days": 30,
+    "sub_industry_map": {
+      "BIOTECH_NEW_DRUG": ["6446", "1795", "4147", "4743", "6547", "4162", "6589", "4174", "6492", "4128"],
+      "MEDTECH_CONSUMABLE": ["6782", "6491", "1565", "4107", "4126", "4736", "4163", "6733"],
+      "CDMO_API": ["6472", "1789", "4119", "4746", "1762", "4105"],
+      "SEMI_MEMORY_IC": ["3006", "2408", "2344", "2337", "2451", "3260", "8299", "8271", "5351", "4967", "4973", "6531", "3259"],
+      "SEMI_FOUNDRY_OSAT": ["2330", "2303", "5347", "6770", "3711", "2449", "6239", "8150", "8110", "3374", "6510", "6223", "6683", "7769", "6515"],
+      "SEMI_LOGIC_IP": ["2454", "3661", "3443", "3034", "2379", "5269", "5274", "3529", "6643", "6533", "3035", "4966", "4919", "6415", "6756", "3227", "3014", "8016", "3545", "2458", "6138"],
+      "ELEC_CCL_PCB": ["2383", "6274", "6213", "6672", "2368", "3037", "3189", "8046", "2313", "5469", "4958", "3715", "2367", "3044", "6191", "5340", "1815", "8358", "5475"],
+      "ELEC_POWER_THERMAL": ["2308", "2301", "3017", "3324", "3653", "2421", "6230", "8996", "6412", "2385", "3032", "6805"],
+      "ELEC_CONNECTOR_PASSIVE": ["2327", "2492", "3533", "3023", "3665", "2059", "6271", "6121", "2456", "3026", "6285", "3526"]
+    },
+    "sub_industry_labels": {
+      "BIOTECH_NEW_DRUG": "新藥研發",
+      "MEDTECH_CONSUMABLE": "醫療耗材／隱形眼鏡",
+      "CDMO_API": "原料藥／CDMO",
+      "SEMI_MEMORY_IC": "記憶體／利基型 DRAM",
+      "SEMI_FOUNDRY_OSAT": "晶圓代工／封測",
+      "SEMI_LOGIC_IP": "邏輯 IC 設計／IP",
+      "ELEC_CCL_PCB": "CCL／PCB",
+      "ELEC_POWER_THERMAL": "電源／散熱",
+      "ELEC_CONNECTOR_PASSIVE": "連接器／被動元件"
+    }
+  },
+  "m2_winsor_peak": {
+    "_comment": "M2: 低基期分母保護 max(abs(eps_prev), max(0.50, 0.01*bvps))、轉盈 75 百分位封頂、成長率縮尾 [-50%,+150%]、PEG [0.30,3.00]、循環尖峰警示扣 2.0 分且禁止入 Tier 1",
+    "base_floor_abs": 0.50,
+    "base_floor_bvps_ratio": 0.01,
+    "turnaround_rank_cap": 0.75,
+    "eps_growth_winsor_min_pct": -50.0,
+    "eps_growth_winsor_max_pct": 150.0,
+    "peg_eps_min": 0.30,
+    "peg_eps_max": 3.00,
+    "cyclical_peak_max_pe": 6.0,
+    "cyclical_peak_gm_spread_pp": 15.0,
+    "cyclical_peak_gm_lookback_q": 8,
+    "cyclical_peak_gm_min_q": 4,
+    "cyclical_peak_max_52w_ratio": 0.70,
+    "cyclical_peak_penalty": 2.0
+  },
+  "m3_macro_regime": {
+    "_comment": "M3: 4 項公開宏觀流動性指標與三段式大盤體制狀態機（DEFENSIVE_BEAR / CAUTIOUS_RECOVERY / BULL_TREND）",
+    "fx_symbol": "TWD=X",
+    "fx_outflow_20d_dep_pct": 1.5,
+    "fx_bear_20d_dep_pct": 2.0,
+    "us10y_symbol": "^TNX",
+    "us10y_20d_surge_bps": 35.0,
+    "us10y_high_level_pct": 4.50,
+    "rate_sensitive_min_pe": 50.0,
+    "rate_sensitive_min_pb": 10.0,
+    "rate_sensitive_val_penalty": 1.5,
+    "foreign_tx_hedge_extreme_short": 40000,
+    "foreign_tx_bear_short": 45000,
+    "foreign_tx_recovery_max_short": 35000,
+    "foreign_tx_covering_5d_contracts": 8000,
+    "market_margin_washout_20d_pct": -5.0,
+    "cautious_above_ma20_days": 3,
+    "cautious_ma60_slope_narrowing_days": 5,
+    "macro_degraded_cap_reduction": 1,
+    "regime_caps": {
+      "DEFENSIVE_BEAR": 0,
+      "CAUTIOUS_RECOVERY_MIN": 1,
+      "CAUTIOUS_RECOVERY_MAX": 2,
+      "BULL_TREND": 3
+    }
+  },
+  "g1_governance": {
+    "_comment": "G1: P0 治理修補（帳本隔離、Deterministic Tier 1/2/3 分層排序、8% 硬停損合規買價上限與寬停損標籤）",
+    "tier2_max_core_warnings": 1,
+    "tier2_excluded_warnings": ["NEGATIVE_OCF"],
+    "tier2_max_vcp_ratio": 0.85,
+    "hard_stop_pct": 0.08,
+    "wide_stop_threshold_pct": 0.10,
+    "above_ma60_support_buffer": 0.01,
+    "below_ma60_swing_low_buffer": 0.02
+  }
+}
