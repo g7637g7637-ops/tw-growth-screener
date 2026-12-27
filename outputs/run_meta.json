@@ -1,0 +1,19 @@
+{
+  "run_id": "52130412668",
+  "run_url": "https://github.com/g7637g7637-ops/tw-growth-screener/actions/runs/52130412668",
+  "event_name": "workflow_dispatch",
+  "run_timestamp_utc": "2026-12-27T15:33:46.477606+00:00",
+  "scan_exit_code": 0,
+  "latest_trade_date": "2026-12-24",
+  "engine_version": "3.1",
+  "market_regime": "DEFENSIVE_BEAR",
+  "recommended_pick_cap": 0,
+  "data_integrity_status": "OK",
+  "macro_degraded": false,
+  "finmind_rate_limited_count": 0,
+  "core_observation_codes": [
+    "6446",
+    "6782",
+    "6770"
+  ]
+}

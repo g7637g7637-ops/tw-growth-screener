@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026-12-27 臺股未來成長股週報（v3.1）</title>
+<style>
+  body { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; background: #f6f8f7; color: #1f2933; margin: 0; padding: 24px; line-height: 1.55; }
+  .container { max-width: 1220px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 14px rgba(0,0,0,.06); padding: 28px 34px; }
+  h1 { color: #137333; margin: 0 0 6px; font-size: 26px; }
+  h2 { color: #137333; border-bottom: 2px solid #e3ebe6; padding-bottom: 6px; margin-top: 28px; font-size: 19px; }
+  h3 { color: #065a82; margin-top: 20px; font-size: 15px; }
+  .meta { color: #52606d; font-size: 13px; margin-bottom: 18px; }
+  .banner-bear { background: #fdf2f2; border-left: 5px solid #c53030; padding: 14px 16px; border-radius: 6px; margin-bottom: 20px; }
+  .banner-ok { background: #eef7f1; border-left: 5px solid #137333; padding: 14px 16px; border-radius: 6px; margin-bottom: 20px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
+  th { background: #137333; color: #fff; text-align: left; padding: 9px 10px; font-weight: 600; }
+  td { border-bottom: 1px solid #e6ece8; padding: 9px 10px; vertical-align: top; }
+  tr:nth-child(even) td { background: #fafcfb; }
+  .tier { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .tier-1 { background: #dcfce7; color: #166534; }
+  .tier-2 { background: #fef3c7; color: #92400e; }
+  .tier-3 { background: #f3f4f6; color: #4b5563; }
+  .badge { display: inline-block; padding: 2px 6px; margin: 1px 2px 1px 0; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-ok { background: #dcfce7; color: #166534; }
+  .badge-danger { background: #fee2e2; color: #991b1b; }
+  .badge-warn { background: #ffedd5; color: #9a3412; }
+  .badge-info { background: #dbeafe; color: #1e40af; }
+  .badge-purple { background: #f3e8ff; color: #6b21a8; }
+  .badge-neutral { background: #e5e7eb; color: #374151; }
+  .footer { margin-top: 26px; padding-top: 12px; border-top: 1px solid #e3ebe6; color: #6b7280; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>2026-12-27 臺股未來成長股週報（v3.1）</h1>
+  <div class="meta">基準交易日：2026-12-24 • 引擎版本：v3.1（M1+M2+M3+G1） • 大盤收盤：38,040.02 點 • macro_degraded：False</div>
+  <div class="banner-bear">
+    <strong>空頭防禦體制：建議空手觀望（0 檔）</strong><br>
+    大盤跌破半年線且季線斜率下彎，處於空頭防禦體制；建議空手觀望（0 檔），僅留作觀察名單。
+  </div>
+
+  <h2>一、宏觀流動性監控表（M3 四項公開指標）</h2>
+  <table>
+    <thead><tr><th>監控指標</th><th>最新水準與結構</th><th>動能變化</th><th>訊號與影響</th></tr></thead>
+    <tbody><tr><td><strong>USD/TWD 匯率動能（TWD=X）</strong></td><td>收盤 32.983｜20MA 33.012（乖離 -0.09%）</td><td>近 20 日貶幅 +0.20%</td><td>跌破 20MA（壓力緩解）</td></tr><tr><td><strong>美債 10 年期殖利率（^TNX）</strong></td><td>水位 5.028%</td><td>近 20 日變動 +18.0 bps</td><td>RATE_HEADWIND_ACTIVE（PE&gt;50且PB&gt;10扣1.5分）</td></tr><tr><td><strong>外資台指期未平倉淨口數（TX）</strong></td><td>多單 6,071 口／空單 105,555 口｜淨口數 -99,484 口</td><td>近 5 日空單縮減 +2,451 口</td><td>FOREIGN_HEDGE_EXTREME</td></tr><tr><td><strong>大盤 20 日融資餘額變化</strong></td><td>餘額 4,203.9 億元（基準日 2026-11-26：4,344.8 億元）</td><td>近 20 日變化 -3.24%</td><td>中性（未達 5% 清洗門檻）</td></tr></tbody>
+  </table>
+
+  <h2>二、核心觀察名單總覽（Tier 層級／細分產業／8% 合規買價上限）</h2>
+  <table>
+    <thead><tr><th>序位</th><th>Tier</th><th>代號／名稱</th><th>細分產業（corr_60d）</th><th>收盤／PE／PEG</th><th>總分（五構面）</th><th>20日外資／VCP</th><th>距失效價與合規買價上限</th><th>標籤</th></tr></thead>
+    <tbody><tr><td>觀察 1</td><td><span class='tier tier-1'>Tier 1</span></td><td><strong>6446 藥華藥</strong><br><small>TWSE／生技醫療業</small></td><td>BIOTECH_NEW_DRUG（新藥研發）</td><td>1,440.00<br><small>PE 65.72×｜PEG 0.93→<strong>0.93</strong></small></td><td><strong>65.58</strong><br><small>G 16.8／M 14.4／I 17.8／T 11.0／V 5.6</small></td><td>外 +49.86億<br><small>VCP 1.179</small></td><td>失效 1,220.00<br>距現價 <strong>-15.28%</strong><br>合規上限 <strong>1,326.09</strong></td><td><span class="badge badge-purple">RATE_SENSITIVE</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span></td></tr><tr><td>觀察 2</td><td><span class='tier tier-1'>Tier 1</span></td><td><strong>6782 視陽</strong><br><small>TWSE／生技醫療業</small></td><td>MEDTECH_CONSUMABLE（醫療耗材／隱形眼鏡）／vs 6446 corr60=0.126</td><td>361.00<br><small>PE 19.25×｜PEG 0.35→<strong>0.35</strong></small></td><td><strong>64.05</strong><br><small>G 10.6／M 10.4／I 19.6／T 12.4／V 11.0</small></td><td>外 +2.87億<br><small>VCP 1.024</small></td><td>失效 284.00<br>距現價 <strong>-21.33%</strong><br>合規上限 <strong>308.70</strong></td><td><span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span></td></tr><tr><td>觀察 3</td><td><span class='tier tier-2'>Tier 2</span></td><td><strong>6770 力積電</strong><br><small>TWSE／半導體業</small></td><td>SEMI_FOUNDRY_OSAT（晶圓代工／封測）</td><td>46.65<br><small>PE 9.42×｜PEG 0.09→<strong>0.30</strong></small></td><td><strong>58.99</strong><br><small>G 23.2／M 17.2／I 6.8／T 2.6／V 9.2</small></td><td>外 +5.46億<br><small>VCP 0.811</small></td><td>失效 40.55<br>距現價 <strong>-13.08%</strong><br>合規上限 <strong>44.08</strong></td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-neutral">TURNAROUND_BASE</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span></td></tr></tbody>
+  </table>
+
+  <h3>2.1 次級備選觀察名單（Tier 3）</h3>
+  <table>
+    <thead><tr><th>Tier</th><th>代號／名稱</th><th>一級／細分產業</th><th>總分</th><th>PEG</th><th>20日外資</th><th>距失效價／合規上限</th><th>標籤與原因</th></tr></thead>
+    <tbody><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>2451 創見</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>70.55</strong></td><td>0.04→0.30</td><td>-28.21億</td><td>-14.79%／275.54</td><td><span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>3006 晶豪科</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>63.21</strong></td><td>0.03→0.30</td><td>+17.60億</td><td>-15.05%／171.74</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-danger">CYCLICAL_PEAK_WARNING</span> <span class="badge badge-neutral">TURNAROUND_BASE</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>多項核心警示(2)／CYCLICAL_PEAK_WARNING</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>3260 威剛</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>62.67</strong></td><td>0.03→0.30</td><td>-30.96億</td><td>-8.58%／335.87</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-danger">NEGATIVE_OCF</span><br><small>多項核心警示(2)／NEGATIVE_OCF／20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>8299 群聯</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>61.25</strong></td><td>0.05→0.30</td><td>—</td><td>-19.25%／1,413.04</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-danger">NEGATIVE_OCF</span> <span class="badge badge-danger">CYCLICAL_PEAK_WARNING</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>多項核心警示(3)／NEGATIVE_OCF／CYCLICAL_PEAK_WARNING</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>2344 華邦電</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>61.17</strong></td><td>0.06→0.30</td><td>-28.51億</td><td>-11.31%／94.57</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-neutral">TURNAROUND_BASE</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>2408 南亞科</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>59.05</strong></td><td>0.05→0.30</td><td>-91.85億</td><td>-5.56%／277.17</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-danger">CYCLICAL_PEAK_WARNING</span> <span class="badge badge-neutral">TURNAROUND_BASE</span><br><small>多項核心警示(2)／CYCLICAL_PEAK_WARNING／20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>2337 旺宏</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>58.03</strong></td><td>0.06→0.30</td><td>-4.62億</td><td>-12.46%／56.52</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-danger">CYCLICAL_PEAK_WARNING</span> <span class="badge badge-neutral">TURNAROUND_BASE</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>多項核心警示(2)／CYCLICAL_PEAK_WARNING／20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>6672 騰輝電子-KY</strong></td><td>電子零組件業／ELEC_CCL_PCB</td><td><strong>57.84</strong></td><td>0.27→0.30</td><td>-13.83億</td><td>-10.40%／304.35</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-warn">WEAK_OCF_QUALITY</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>多項核心警示(2)／20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>5289 宜鼎</strong></td><td>電腦及週邊設備業／電腦及週邊設備業</td><td><strong>56.90</strong></td><td>0.03→0.30</td><td>-9.77億</td><td>-20.79%／700.00</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-warn">WEAK_OCF_QUALITY</span> <span class="badge badge-danger">CYCLICAL_PEAK_WARNING</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>多項核心警示(3)／CYCLICAL_PEAK_WARNING／20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>5351 鈺創</strong></td><td>半導體業／SEMI_MEMORY_IC</td><td><strong>55.53</strong></td><td>0.06→0.30</td><td>+1.49億</td><td>-12.15%／79.35</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-danger">CYCLICAL_PEAK_WARNING</span> <span class="badge badge-neutral">TURNAROUND_BASE</span> <span class="badge badge-info">WIDE_STOP_WAIT_PULLBACK</span><br><small>多項核心警示(2)／CYCLICAL_PEAK_WARNING</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>2383 台光電</strong></td><td>電子零組件業／ELEC_CCL_PCB</td><td><strong>55.36</strong></td><td>0.35→0.35</td><td>-168.49億</td><td>-6.92%／3,288.04</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-warn">WEAK_OCF_QUALITY</span><br><small>多項核心警示(2)／20日外資賣超</small></td></tr><tr><td><span class='tier tier-3'>Tier 3</span></td><td><strong>3167 大量</strong></td><td>電機機械／電機機械</td><td><strong>55.18</strong></td><td>0.22→0.30</td><td>+16.58億</td><td>-8.80%／478.80</td><td><span class="badge badge-warn">DEEP_PULLBACK_FROM_52W_HIGH</span> <span class="badge badge-warn">WEAK_OCF_QUALITY</span><br><small>多項核心警示(2)</small></td></tr></tbody>
+  </table>
+
+  <h2>三、帳本隔離狀態（G1）</h2>
+  <ul>
+    <li>v3.1 正式帳本 <code>weekly_picks_history.json</code>：寫入 <strong>0</strong> 筆。</li>
+    <li>v1.0 封存帳本 <code>legacy_v1_archive.json</code>：隔離 <strong>1</strong> 筆舊版基準紀錄。</li>
+    <li>FinMind 覆蓋率：mrev 100.0%／fin 100.0%／ocf 100.0%／inst20 97.1%／margin 97.1%（限流 0 次）。</li>
+  </ul>
+
+  <div class="footer">免責聲明：本週報係彙整公開市場資料（TWSE、TPEx、MOPS、FinMind、Yahoo Finance）進行量化分析，僅供研究參考，不構成投資建議。</div>
+</div>
+</body>
+</html>
