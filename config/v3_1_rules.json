@@ -82,5 +82,35 @@
     "wide_stop_threshold_pct": 0.10,
     "above_ma60_support_buffer": 0.01,
     "below_ma60_swing_low_buffer": 0.02
+  },
+  "engine_contract": {
+    "_comment": "專案一 → 專案三（position_risk_engine）標準化契約映射預設值（schema_version 1.0.0）",
+    "schema_version": "1.0.0",
+    "asset_bucket_overrides": {
+      "CORE_BASE": ["009816", "0050", "006208", "00692", "00850"],
+      "CORE_ANCHOR": ["2330"],
+      "SEMI_GROWTH": ["00913", "00891", "00892", "00904", "00927", "00947"],
+      "TACTICAL_SATELLITE": ["009828", "00733", "00935"],
+      "COMMODITY_DEFENSIVE": ["00864B", "00679B", "00687B", "00719B", "00738U", "00642U", "00875", "00635U"]
+    },
+    "semi_electronics_tickers": ["009816", "00913", "009828", "2330"],
+    "semi_electronics_sub_industries": [
+      "SEMI_MEMORY_IC",
+      "SEMI_FOUNDRY_OSAT",
+      "SEMI_LOGIC_IP",
+      "ELEC_CCL_PCB",
+      "ELEC_POWER_THERMAL",
+      "ELEC_CONNECTOR_PASSIVE"
+    ],
+    "semi_electronics_industries": [
+      "半導體業",
+      "電子零組件業",
+      "電腦及週邊設備業",
+      "通信網路業",
+      "光電業",
+      "其他電子業",
+      "電子通路業",
+      "資訊服務業"
+    ]
   }
 }

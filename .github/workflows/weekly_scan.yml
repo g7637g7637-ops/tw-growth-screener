@@ -27,20 +27,25 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install dependencies
+        run: python3 -m pip install -r requirements.txt
+
       - name: Run unit tests
-        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+        run: pytest -v
 
       - name: Run v3.1 full-market cold-start scan
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: |
           mkdir -p outputs
-          rm -f outputs/scan_result.json outputs/track_result.json outputs/weekly_report_v3_1.md outputs/weekly_report_v3_1.html outputs/scan_stderr.log outputs/scan_exit_code.txt outputs/run_meta.json
+          rm -f outputs/scan_result.json outputs/track_result.json outputs/weekly_report_v3_1.md outputs/weekly_report_v3_1.html outputs/scan_stderr.log outputs/scan_exit_code.txt outputs/run_meta.json outputs/screener_to_engine_latest.json
           set +e
           python3 growth_screener.py scan \
             --config config/v3_1_rules.json \
             --out outputs/scan_result.json \
             --top-enrich 35 \
+            --export-engine-json outputs/screener_to_engine_latest.json \
+            --export-engine-dir outputs \
             2> outputs/scan_stderr.log
           rc=$?
           set -e

@@ -9,5 +9,6 @@ scan_v3_1_*.json
 track_v3_1*.json
 weekly_report_v3_1.md
 weekly_report_v3_1.html
+output/
 !outputs/
 !outputs/**

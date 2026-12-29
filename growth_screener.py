@@ -40,6 +40,7 @@ import csv
 import datetime as dt
 import io
 import json
+import logging
 import math
 import os
 import re
@@ -51,6 +52,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
+
+logger = logging.getLogger("growth_screener")
 
 ENGINE_VERSION = "3.1"
 USER_AGENT = "Mozilla/5.0"
@@ -549,8 +552,12 @@ def resolve_tpex_inst_indices(
         resolved = resolve_field_indices(fields, spec, source_name)
         if all(v is not None for v in resolved.values()):
             return {k: int(v) for k, v in resolved.items() if v is not None}
-    except ValueError:
-        pass
+    except ValueError as exc:
+        logger.debug(
+            "[%s] Dynamic header resolution fell back to 24-col structural/arithmetic check: %s",
+            source_name,
+            exc,
+        )
 
     norm_fields = [re.sub(r"\s+", "", str(f)) for f in fields]
     expected_triplets = ["買進股數", "賣出股數", "買賣超股數"] * 7
@@ -617,7 +624,14 @@ def safe_row_get(row: list[Any], idx: int | None) -> Any:
     return row[idx]
 
 
-def _extract_code_from_dict(row: dict[str, Any]) -> str:
+def _extract_code_from_dict(row: Any) -> str:
+    if not isinstance(row, dict):
+        logger.warning(
+            "Skipping non-dict row in _extract_code_from_dict (type=%s): %r",
+            type(row).__name__,
+            row,
+        )
+        return ""
     for k in (
         "Code",
         "SecuritiesCompanyCode",
@@ -626,15 +640,40 @@ def _extract_code_from_dict(row: dict[str, Any]) -> str:
         "有價證券代號",
         "公司代號",
     ):
+        if k not in row:
+            continue
         v = row.get(k)
-        if v is not None:
-            parts = str(v).strip().split()
+        if v is None:
+            logger.warning("Null stock code in field %r (keys=%s)", k, list(row.keys()))
+            continue
+        if isinstance(v, bool) or isinstance(v, (list, dict, set, tuple)):
+            logger.warning("Abnormal type %s for stock code field %r: %r", type(v).__name__, k, v)
+            continue
+        if isinstance(v, (int, float)):
+            logger.warning("Non-string numeric type %s for stock code field %r: %r", type(v).__name__, k, v)
+            if isinstance(v, float) and (not math.isfinite(v) or not v.is_integer()):
+                continue
+            cand = str(int(v))
+            if is_common_stock(cand):
+                return cand
+            continue
+        if isinstance(v, str):
+            s = v.strip()
+            if not s:
+                logger.warning("Empty stock code string in field %r (keys=%s)", k, list(row.keys()))
+                continue
+            parts = s.split()
             if parts and is_common_stock(parts[0]):
                 return parts[0]
+            logger.warning("Unrecognized stock code value %r in field %r", s, k)
+            continue
+        logger.warning("Unsupported type %s for stock code field %r: %r", type(v).__name__, k, v)
     for v in row.values():
-        s = str(v).strip()
-        if is_common_stock(s):
-            return s
+        if not isinstance(v, str):
+            continue
+        parts = v.strip().split()
+        if parts and is_common_stock(parts[0]):
+            return parts[0]
     return ""
 
 
@@ -672,10 +711,12 @@ def fetch_risk_lists(anchor_date_iso: str) -> dict[str, Any]:
             rows = http_get_json(url, timeout=14, retries=1)
             if not isinstance(rows, list):
                 status[name] = "UNEXPECTED_FORMAT"
+                logger.warning("Risk list %s returned unexpected format: %s", name, type(rows).__name__)
                 continue
             matched = 0
             for r in rows:
                 if not isinstance(r, dict):
+                    logger.warning("Risk list %s skipped non-dict row (%s): %r", name, type(r).__name__, r)
                     continue
                 code = _extract_code_from_dict(r)
                 if not code:
@@ -692,6 +733,7 @@ def fetch_risk_lists(anchor_date_iso: str) -> dict[str, Any]:
             status[name] = f"OK ({matched} active)"
         except Exception as exc:
             status[name] = f"ERROR: {exc}"
+            logger.warning("Risk list fetch failed for %s: %s", name, exc)
             print(f" WARNING: Risk list fetch failed for {name}: {exc}", file=sys.stderr)
 
     return {
@@ -886,8 +928,8 @@ def parse_twse_universe() -> tuple[dict[str, dict[str, Any]], str]:
                         break
             except ValueError:
                 raise
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("TWSE T86 fetch failed for %s: %s", ymd, exc)
             time.sleep(0.35)
         print(f" TWSE T86 dates collected ({len(inst_dates)}): {inst_dates}", file=sys.stderr)
 
@@ -914,8 +956,8 @@ def parse_tpex_universe(anchor_date_iso: str) -> tuple[dict[str, dict[str, Any]]
                 close_fields = tables[0].get("fields") or []
                 tpex_date_iso = d.isoformat()
                 break
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("TPEx dailyQuotes fetch failed for %s: %s", ymd_slash, exc)
         time.sleep(0.3)
 
     if not tpex_date_iso:
@@ -947,6 +989,7 @@ def parse_tpex_universe(anchor_date_iso: str) -> tuple[dict[str, dict[str, Any]]
             pe_rows = tables[0].get("data") or []
             pe_fields = tables[0].get("fields") or []
     except Exception as exc:
+        logger.warning("TPEx PE fetch failed: %s", exc)
         print(f" WARNING: TPEx PE fetch failed: {exc}", file=sys.stderr)
 
     mrev_rows = http_get_csv_rows(OTC_MREV_CSV)
@@ -1125,8 +1168,8 @@ def parse_tpex_universe(anchor_date_iso: str) -> tuple[dict[str, dict[str, Any]]
                     break
         except ValueError:
             raise
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("TPEx institutional flow fetch failed for %s: %s", ymd_slash, exc)
         time.sleep(0.35)
     print(f" TPEx inst dates collected ({len(inst_dates)}): {inst_dates}", file=sys.stderr)
 
@@ -1313,7 +1356,7 @@ def fetch_yf_metrics(symbol: str, rng: str = "1y", include_series: bool = False)
                 return None
             return (adj_closes[-1] / adj_closes[-1 - n] - 1.0) * 100.0
 
-        def atr_pct(n: int) -> float | None:
+        def atr_abs(n: int) -> float | None:
             trs_n: list[float] = []
             for i in range(max(1, len(bars) - n), len(bars)):
                 prev_c = adj_closes[i - 1]
@@ -1323,9 +1366,15 @@ def fetch_yf_metrics(symbol: str, rng: str = "1y", include_series: bool = False)
                     abs(adj_lows[i] - prev_c),
                 )
                 trs_n.append(tr)
-            if not trs_n or last_adj_close <= 0:
+            if not trs_n:
                 return None
-            return (sum(trs_n) / len(trs_n)) / last_adj_close * 100.0
+            return sum(trs_n) / len(trs_n)
+
+        def atr_pct(n: int) -> float | None:
+            avg_tr = atr_abs(n)
+            if avg_tr is None or last_adj_close <= 0:
+                return None
+            return (avg_tr / last_adj_close) * 100.0
 
         ma20 = sma(adj_closes, 20)
         ma60 = sma(adj_closes, 60)
@@ -1343,6 +1392,9 @@ def fetch_yf_metrics(symbol: str, rng: str = "1y", include_series: bool = False)
         atr5_pct = atr_pct(5)
         atr14_pct = atr_pct(14)
         atr20_pct = atr_pct(20)
+        px_scale = (last_raw_close / last_adj_close) if last_adj_close > 0 else 1.0
+        atr20_adj = atr_abs(20)
+        atr_20 = (atr20_adj * px_scale) if atr20_adj is not None else None
 
         # P1-4: VCP contraction ratio (ATR5 / ATR20) & VPA volume / close-in-range metrics
         vcp_contraction_ratio = (atr5_pct / atr20_pct) if (atr5_pct is not None and atr20_pct and atr20_pct > 0) else None
@@ -1385,7 +1437,10 @@ def fetch_yf_metrics(symbol: str, rng: str = "1y", include_series: bool = False)
 
         # G1: 20D swing low scaled to raw price basis (used when close <= ma60)
         adj_low_20d = min(adj_lows[-20:]) if len(adj_lows) >= 20 else min(adj_lows)
-        low_20d = (adj_low_20d * (last_raw_close / last_adj_close)) if last_adj_close > 0 else adj_low_20d
+        low_20d = adj_low_20d * px_scale
+        # Project 3 contract: 20D resistance high scaled to raw price basis (VCP breakout trigger)
+        adj_high_20d = max(adj_highs[-20:]) if len(adj_highs) >= 20 else max(adj_highs)
+        high_20d = adj_high_20d * px_scale
 
         # M3: Consecutive 3 trading days closing >= MA20
         above_ma20_3d = False
@@ -1431,11 +1486,13 @@ def fetch_yf_metrics(symbol: str, rng: str = "1y", include_series: bool = False)
             "ret_120d_pct": ret(120),
             "high_52w": high_52w,
             "high_52w_ratio": high_52w_ratio,
+            "high_20d": high_20d,
             "low_20d": low_20d,
             "avg_turnover_20d_yi": avg_tv_20d,
             "atr5_pct": atr5_pct,
             "atr14_pct": atr14_pct,
             "atr20_pct": atr20_pct,
+            "atr_20": atr_20,
             "vcp_contraction_ratio": vcp_contraction_ratio,
             "vol_ratio_5d_20d": vol_ratio_5d_20d,
             "latest_vol_ratio": latest_vol_ratio,
@@ -1449,7 +1506,8 @@ def fetch_yf_metrics(symbol: str, rng: str = "1y", include_series: bool = False)
         if include_series:
             out["adj_series"] = [(b[0], b[3], b[4]) for b in bars]
         return out
-    except Exception:
+    except Exception as exc:
+        logger.warning("Yahoo Finance fetch/parse failed for %s: %s", symbol, exc)
         return None
 
 
@@ -1914,8 +1972,8 @@ def _fetch_twse_market_margin_fallback(anchor_date_iso: str) -> dict[str, Any]:
                 points.append((d.isoformat(), target_val))
                 if len(points) >= 21:
                     break
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("TWSE MI_MARGN fallback failed for %s: %s", ymd, exc)
         time.sleep(0.25)
     points.sort(key=lambda x: x[0])
     if len(points) >= 21:
@@ -1978,6 +2036,7 @@ def fetch_macro_liquidity(
             active_flags.append("FX_OUTFLOW_PRESSURE")
     except Exception as exc:
         usd_twd["error"] = str(exc)
+        logger.warning("Macro endpoint usd_twd failed: %s", exc)
         degraded_endpoints.append("usd_twd")
 
     # 2. US 10Y Treasury Yield
@@ -2008,6 +2067,7 @@ def fetch_macro_liquidity(
             active_flags.append("RATE_HEADWIND_ACTIVE")
     except Exception as exc:
         us10y["error"] = str(exc)
+        logger.warning("Macro endpoint us10y failed: %s", exc)
         degraded_endpoints.append("us10y")
 
     # 3. Foreign TX Futures Net Open Interest (FinMind)
@@ -2075,9 +2135,11 @@ def fetch_macro_liquidity(
     except RateLimitError as exc:
         foreign_tx["status"] = "RATE_LIMITED"
         foreign_tx["error"] = str(exc)
+        logger.warning("Macro endpoint foreign_tx_oi rate-limited: %s", exc)
         degraded_endpoints.append("foreign_tx_oi")
     except Exception as exc:
         foreign_tx["error"] = str(exc)
+        logger.warning("Macro endpoint foreign_tx_oi failed: %s", exc)
         degraded_endpoints.append("foreign_tx_oi")
 
     # 4. Market-Wide 20D Margin Balance Change (FinMind, fallback TWSE MI_MARGN)
@@ -2125,6 +2187,7 @@ def fetch_macro_liquidity(
         if washout:
             active_flags.append("MARGIN_WASHOUT_SIGNAL")
     except RateLimitError as exc:
+        logger.warning("Macro endpoint market_margin rate-limited, trying TWSE fallback: %s", exc)
         try:
             fb = _fetch_twse_market_margin_fallback(anchor_date_iso)
             washout = fb["chg_20d_pct"] < float(cfg["market_margin_washout_20d_pct"])
@@ -2134,8 +2197,10 @@ def fetch_macro_liquidity(
         except Exception as fb_exc:
             market_margin["status"] = "RATE_LIMITED"
             market_margin["error"] = f"{exc} | fallback: {fb_exc}"
+            logger.warning("Macro endpoint market_margin fallback failed after rate limit: %s", fb_exc)
             degraded_endpoints.append("market_margin")
     except Exception as exc:
+        logger.warning("Macro endpoint market_margin failed, trying TWSE fallback: %s", exc)
         try:
             fb = _fetch_twse_market_margin_fallback(anchor_date_iso)
             washout = fb["chg_20d_pct"] < float(cfg["market_margin_washout_20d_pct"])
@@ -2144,6 +2209,7 @@ def fetch_macro_liquidity(
                 active_flags.append("MARGIN_WASHOUT_SIGNAL")
         except Exception as fb_exc:
             market_margin["error"] = f"{exc} | fallback: {fb_exc}"
+            logger.warning("Macro endpoint market_margin fallback failed: %s", fb_exc)
             degraded_endpoints.append("market_margin")
 
     return {
@@ -2956,6 +3022,9 @@ def format_finalist(
         "high_52w": round_opt(st.get("high_52w"), 2),
         "high_52w_ratio": round_opt(st.get("high_52w_ratio"), 3),
         "atr14_pct": round_opt(st.get("atr14_pct"), 2),
+        "atr20_pct": round_opt(st.get("atr20_pct"), 2),
+        "atr_20": round_opt(st.get("atr_20"), 2),
+        "high_20d": round_opt(st.get("high_20d"), 2),
         "vcp_contraction_ratio": round_opt(st.get("vcp_contraction_ratio"), 3),
         "latest_vol_ratio": round_opt(st.get("latest_vol_ratio"), 2),
         "close_in_range": round_opt(st.get("close_in_range"), 3),
@@ -2971,13 +3040,191 @@ def format_finalist(
     }
 
 
+def _is_finite_number(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
+
+
+def validate_critical_market_integrity(
+    scan_output: dict[str, Any],
+    extra_errors: list[str] | None = None,
+) -> list[str]:
+    """Fail-Closed validator checking schema errors, FinMind coverage, and NaN/Inf/negative market fields."""
+    errors: list[str] = [str(e).strip() for e in (extra_errors or []) if str(e).strip()]
+    di = scan_output.get("data_integrity") if isinstance(scan_output.get("data_integrity"), dict) else {}
+    di_status = str(di.get("status") or "").strip().upper()
+    min_req = di.get("min_finmind_coverage_required", 0.80)
+    min_pct = (float(min_req) * 100.0) if _is_finite_number(min_req) else 80.0
+
+    if di_status in ("DEGRADED", "FAIL"):
+        errors.append(f"DATA_INTEGRITY_{di_status}: scan data_integrity status is {di_status}")
+    for key, label in (
+        ("finmind_mrev_coverage_pct", "FinMind MRev"),
+        ("finmind_fin_coverage_pct", "FinMind Fin"),
+    ):
+        cov_val = di.get(key)
+        if cov_val is not None:
+            if not _is_finite_number(cov_val):
+                errors.append(f"FINMIND_COVERAGE_INVALID: {key}={cov_val!r}")
+            elif float(cov_val) < min_pct:
+                errors.append(
+                    f"FINMIND_COVERAGE_BELOW_THRESHOLD: {label} {float(cov_val):.1f}% < {min_pct:.1f}%"
+                )
+
+    latest_date = str(scan_output.get("latest_trade_date") or "").strip()
+    if not latest_date:
+        errors.append("MISSING_DATA_DATE: latest_trade_date is empty")
+
+    taiex = scan_output.get("taiex_summary")
+    if isinstance(taiex, dict):
+        t_close = taiex.get("close")
+        if t_close is None or not _is_finite_number(t_close) or float(t_close) <= 0.0:
+            errors.append(f"CRITICAL_MARKET_FIELD_INVALID: taiex_summary.close={t_close!r}")
+
+    core_codes = {
+        str(x.get("code") or "").strip()
+        for x in (list(scan_output.get("recommended_picks") or []) + list(scan_output.get("core_observation_top3") or []))
+        if isinstance(x, dict)
+    }
+    seen_codes: set[str] = set()
+    for bucket_name in ("recommended_picks", "core_observation_top3", "top_finalists"):
+        for item in scan_output.get(bucket_name) or []:
+            if not isinstance(item, dict):
+                errors.append(f"CRITICAL_MARKET_FIELD_INVALID: {bucket_name} contains non-dict entry")
+                continue
+            code = str(item.get("code") or "").strip() or "UNKNOWN"
+            if code in seen_codes:
+                continue
+            seen_codes.add(code)
+
+            close_val = item.get("close")
+            if not _is_finite_number(close_val) or float(close_val) <= 0.0:
+                errors.append(f"CRITICAL_MARKET_FIELD_INVALID: {code}.close={close_val!r}")
+
+            inv_val = item.get("invalidation_price")
+            if code in core_codes or inv_val is not None:
+                if not _is_finite_number(inv_val) or float(inv_val) <= 0.0:
+                    errors.append(f"CRITICAL_MARKET_FIELD_INVALID: {code}.invalidation_price={inv_val!r}")
+
+            for atr_key in ("atr_20", "atr20_pct", "atr14_pct"):
+                atr_val = item.get(atr_key)
+                if atr_val is not None and (not _is_finite_number(atr_val) or float(atr_val) < 0.0):
+                    errors.append(f"CRITICAL_MARKET_FIELD_INVALID: {code}.{atr_key}={atr_val!r}")
+
+            scores = item.get("scores") if isinstance(item.get("scores"), dict) else {}
+            tot_score = scores.get("total_score")
+            if not _is_finite_number(tot_score):
+                errors.append(f"CRITICAL_MARKET_FIELD_INVALID: {code}.scores.total_score={tot_score!r}")
+
+    deduped: list[str] = []
+    seen_err: set[str] = set()
+    for e in errors:
+        if e not in seen_err:
+            seen_err.add(e)
+            deduped.append(e)
+    return deduped
+
+
+def _export_engine_contract_if_requested(
+    output: dict[str, Any],
+    args: argparse.Namespace,
+    rules: dict[str, Any],
+    extra_error_reasons: list[str] | None = None,
+) -> None:
+    export_path = getattr(args, "export_engine_json", None)
+    if not export_path:
+        return
+    import export_engine_contract as eec
+
+    default_dir = getattr(args, "export_engine_dir", "output") or "output"
+    contract, written = eec.export_engine_contract(
+        output,
+        output_path=export_path,
+        default_output_dir=default_dir,
+        extra_error_reasons=extra_error_reasons,
+        rules=rules,
+    )
+    print(
+        f"Contract v{contract.schema_version} exported "
+        f"(integrity={contract.data_integrity}, candidates={len(contract.candidates)}) -> {', '.join(written)}",
+        file=sys.stderr,
+    )
+
+
+def _is_critical_non_coverage_error(err: str) -> bool:
+    return not (
+        err.startswith("DATA_INTEGRITY_DEGRADED:")
+        or err.startswith("FINMIND_COVERAGE_BELOW_THRESHOLD:")
+    )
+
+
 
 def cmd_scan(args: argparse.Namespace) -> None:
     rules = load_rules_config(args.config)
     engine_ver = str(rules.get("engine_version") or ENGINE_VERSION)
+    date_ctx = {"twse_date": "", "tpex_date": ""}
+    try:
+        _execute_scan(args, rules, engine_ver, date_ctx)
+    except ValueError as exc:
+        err_msg = f"SCHEMA_VALIDATION_FAILED: {exc}"
+        logger.error("FAIL-CLOSED schema validation failure: %s", exc)
+        latest_date = max(d for d in [date_ctx["twse_date"], date_ctx["tpex_date"]] if d) if (date_ctx["twse_date"] or date_ctx["tpex_date"]) else ""
+        fail_output = {
+            "schema_version": engine_ver,
+            "engine_version": engine_ver,
+            "config_loaded": args.config or "config/v3_1_rules.json (auto/default)",
+            "run_date_taipei": dt.datetime.now(TAIPEI_TZ).date().isoformat(),
+            "run_timestamp_taipei": dt.datetime.now(TAIPEI_TZ).isoformat(),
+            "latest_trade_date": latest_date,
+            "twse_trade_date": date_ctx["twse_date"],
+            "tpex_trade_date": date_ctx["tpex_date"],
+            "data_integrity": {
+                "status": "FAIL",
+                "min_finmind_coverage_required": args.min_finmind_coverage,
+                "error_reasons": [err_msg],
+                "schema_errors": [str(exc)],
+                "macro_degraded": False,
+                "macro_degraded_endpoints": [],
+            },
+            "risk_filter_status": {},
+            "macro_liquidity": {"macro_degraded": False, "degraded_endpoints": [], "active_flags": []},
+            "market_regime": {
+                "regime": "DEFENSIVE_BEAR",
+                "base_pick_cap": 0,
+                "recommended_pick_cap": 0,
+                "position_sizing": "CASH_0PCT",
+                "macro_degraded": False,
+                "macro_degraded_cap_reduction": 0,
+                "triggers": ["SCHEMA_VALIDATION_FAILED"],
+                "guidance": f"資料結構或恆等式校驗失敗（Fail-Closed）：{exc}",
+                "warning": "FAIL_CLOSED_SCHEMA_ERROR",
+            },
+            "taiex_summary": None,
+            "universe_stats": {},
+            "selection_rules": {},
+            "recommended_picks": [],
+            "core_observation_top3": [],
+            "top_finalists": [],
+        }
+        out_parent = os.path.dirname(os.path.abspath(args.out))
+        if out_parent:
+            os.makedirs(out_parent, exist_ok=True)
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(fail_output, f, ensure_ascii=False, indent=2)
+        _export_engine_contract_if_requested(fail_output, args, rules, extra_error_reasons=[err_msg])
+        print(f"CRITICAL: FAIL-CLOSED {err_msg}", file=sys.stderr)
+        sys.exit(2)
 
+
+def _execute_scan(
+    args: argparse.Namespace,
+    rules: dict[str, Any],
+    engine_ver: str,
+    date_ctx: dict[str, str],
+) -> None:
     twse_map, twse_date = parse_twse_universe()
+    date_ctx["twse_date"] = twse_date
     tpex_map, tpex_date = parse_tpex_universe(twse_date)
+    date_ctx["tpex_date"] = tpex_date
     latest_date = max(d for d in [twse_date, tpex_date] if d) if (twse_date or tpex_date) else ""
 
     print("[5/8] Fetching TWSE & TPEx disposition/attention risk lists...", file=sys.stderr)
@@ -3248,8 +3495,27 @@ def cmd_scan(args: argparse.Namespace) -> None:
         "top_finalists": top_finalists,
     }
 
+    integrity_errors = validate_critical_market_integrity(output)
+    output["data_integrity"]["error_reasons"] = integrity_errors
+    critical_non_cov = [e for e in integrity_errors if _is_critical_non_coverage_error(e)]
+    if critical_non_cov:
+        output["data_integrity"]["status"] = "FAIL"
+        output["recommended_picks"] = []
+        output["core_observation_top3"] = []
+
+    out_parent = os.path.dirname(os.path.abspath(args.out))
+    if out_parent:
+        os.makedirs(out_parent, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
+
+    _export_engine_contract_if_requested(output, args, rules, extra_error_reasons=integrity_errors)
+
+    if critical_non_cov:
+        msg = f"CRITICAL: FAIL-CLOSED market integrity failure: {'; '.join(critical_non_cov[:5])}"
+        logger.error(msg)
+        print(msg, file=sys.stderr)
+        sys.exit(2)
 
     if is_degraded:
         msg = (
@@ -3257,6 +3523,7 @@ def cmd_scan(args: argparse.Namespace) -> None:
             f"(mrev={mrev_cov*100:.1f}%, fin={fin_cov*100:.1f}%, "
             f"rate_limited={fm_rate_limited + macro_rate_limited}, required>={args.min_finmind_coverage*100:.0f}%)."
         )
+        logger.error(msg)
         print(msg, file=sys.stderr)
         if not args.allow_degraded:
             print("ABORTING with exit code 2 (use --allow-degraded to override).", file=sys.stderr)
@@ -3531,6 +3798,12 @@ def cmd_record(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    if not logging.getLogger().handlers:
+        logging.basicConfig(
+            level=logging.INFO,
+            stream=sys.stderr,
+            format="%(levelname)s %(name)s: %(message)s",
+        )
     parser = argparse.ArgumentParser(description="TWSE+TPEx Weekly Growth Stock Screener (v3.1 M1+M2+M3+G1)")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -3554,6 +3827,16 @@ def main() -> None:
     )
     p_scan.add_argument("--finmind-token", default=None, help="Optional FinMind API token (or set FINMIND_TOKEN env)")
     p_scan.add_argument("--cache-dir", default=None, help="Optional local directory to cache FinMind JSON responses")
+    p_scan.add_argument(
+        "--export-engine-json",
+        default=None,
+        help="Export Project-3 Position & Risk Engine contract JSON (schema v1.0.0); also writes output/screener_to_engine_YYYYMMDD.json by default",
+    )
+    p_scan.add_argument(
+        "--export-engine-dir",
+        default="output",
+        help="Default directory for date-stamped screener_to_engine_YYYYMMDD.json when --export-engine-json is enabled (default: output)",
+    )
     p_scan.set_defaults(func=cmd_scan)
 
     p_track = sub.add_parser("track", help="Evaluate historical picks performance (dividend-adjusted)")
