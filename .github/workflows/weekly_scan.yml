@@ -190,7 +190,7 @@ jobs:
         run: |
           if [ -z "$DISPATCH_TOKEN" ]; then
             echo "POSITION_ENGINE_DISPATCH_TOKEN is not configured; skipping instant repository_dispatch."
-            echo "Project 3 weekly_risk_engine.yml schedule (Saturday 09:00 Asia/Taipei) will automatically read outputs/screener_to_engine_latest.json."
+            echo "Project 3 weekly_risk_engine.yml schedule (Saturday 09:20 Asia/Taipei) will automatically read outputs/screener_to_engine_latest.json."
             exit 0
           fi
           python3 - <<'PY'
