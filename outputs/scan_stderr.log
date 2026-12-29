@@ -1,15 +1,29 @@
 [1/7] Fetching TWSE bulk datasets...
-[2/7] Fetching 5D TWSE institutional flows (from 2026-12-24)...
- TWSE T86 dates collected (5): ['2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21', '2026-12-18']
+[2/7] Fetching 5D TWSE institutional flows (from 2026-12-28)...
+ TWSE T86 dates collected (5): ['2026-12-28', '2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21']
 [3/7] Fetching TPEx bulk datasets & MOPS OTC CSVs...
+WARNING growth_screener: TPEx dailyQuotes fetch failed for 2026/12/28: GET failed for https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026/12/28&id=&response=json: The read operation timed out
 [4/7] Fetching 5D TPEx institutional flows (from 2026-12-24)...
- TPEx inst dates collected (5): ['2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21', '2026-12-18']
+WARNING growth_screener: TPEx institutional flow fetch failed for 2026/12/23: GET failed for https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2026/12/23&id=&response=json: HTTP Error 525: <none>
+ TPEx inst dates collected (5): ['2026-12-24', '2026-12-22', '2026-12-21', '2026-12-18', '2026-12-17']
 [5/8] Fetching TWSE & TPEx disposition/attention risk lists...
- Risk lists status: {'twse_punish': 'OK (1 active)', 'twse_notice': 'OK (0 active)', 'tpex_disposal': 'OK (10 active)', 'tpex_warning': 'OK (20 active)'}
-[6/8] Universe: TWSE=1084, TPEx=871 | Excluded disp=10, altered=0 | Stage-1 passed=191, enriching top 35...
+WARNING growth_screener: Unrecognized stock code value '054455' in field 'Code'
+WARNING growth_screener: Unrecognized stock code value '059421' in field 'Code'
+WARNING growth_screener: Unrecognized stock code value '080708' in field 'Code'
+WARNING growth_screener: Empty stock code string in field 'Code' (keys=['Number', 'Code', 'Name', 'NumberOfAnnouncement', 'TradingInfoForAttention', 'Date', 'ClosingPrice', 'PE'])
+WARNING growth_screener: Unrecognized stock code value '53887' in field 'SecuritiesCompanyCode'
+WARNING growth_screener: Unrecognized stock code value '41981' in field 'SecuritiesCompanyCode'
+WARNING growth_screener: Unrecognized stock code value '52121' in field 'SecuritiesCompanyCode'
+WARNING growth_screener: Unrecognized stock code value '41981' in field 'SecuritiesCompanyCode'
+WARNING growth_screener: Unrecognized stock code value '711517' in field 'SecuritiesCompanyCode'
+WARNING growth_screener: Unrecognized stock code value '717405' in field 'SecuritiesCompanyCode'
+WARNING growth_screener: Unrecognized stock code value '712319' in field 'SecuritiesCompanyCode'
+ Risk lists status: {'twse_punish': 'OK (1 active)', 'twse_notice': 'OK (0 active)', 'tpex_disposal': 'OK (6 active)', 'tpex_warning': 'OK (13 active)'}
+[6/8] Universe: TWSE=1078, TPEx=871 | Excluded disp=7, altered=0 | Stage-1 passed=190, enriching top 35...
 [7/8] Fetching macro liquidity indicators (USD/TWD, US10Y, Foreign TX OI, Market Margin)...
  Macro status: degraded=False | flags=['RATE_HEADWIND_ACTIVE', 'FOREIGN_HEDGE_EXTREME']
  Market Regime: DEFENSIVE_BEAR (base_cap=0, cap=0, sizing=CASH_0PCT)
  YF enriched (adjusted + VCP/VPA + 60D series): 35/35 | TAIEX=OK
 [8/8] Enriching Stage-2 finalists via FinMind (MRev, Fin/8Q-GM, OCF, 20D Inst, 20D Margin)...
+Contract v1.0.0 exported (integrity=PASS, candidates=3) -> outputs/screener_to_engine_20261228.json, outputs/screener_to_engine_latest.json
 DONE: v3.1 Saved 0 recommended pick(s), 3 core observation(s), & 15 finalists to outputs/scan_result.json
