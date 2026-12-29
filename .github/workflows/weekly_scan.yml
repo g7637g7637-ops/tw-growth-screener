@@ -17,6 +17,9 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TZ: Asia/Taipei
+      PYTHONUNBUFFERED: "1"
 
     steps:
       - name: Checkout repository
@@ -52,6 +55,36 @@ jobs:
           echo "$rc" > outputs/scan_exit_code.txt
           cat outputs/scan_stderr.log
           echo "SCAN_EXIT_CODE=$rc"
+
+      - name: Ensure screener_to_engine contract exported
+        run: |
+          if [ ! -f outputs/screener_to_engine_latest.json ] && [ -f outputs/scan_result.json ]; then
+            echo "outputs/screener_to_engine_latest.json missing after scan; running export_engine_contract.py fallback..."
+            set +e
+            python3 export_engine_contract.py \
+              --scan outputs/scan_result.json \
+              --out outputs/screener_to_engine_latest.json \
+              --default-dir outputs
+            export_rc=$?
+            set -e
+            if [ "$export_rc" -ne 0 ] && [ "$export_rc" -ne 2 ]; then
+              echo "::error::export_engine_contract.py failed with exit code $export_rc"
+              exit "$export_rc"
+            fi
+          fi
+          if [ -f outputs/screener_to_engine_latest.json ]; then
+            python3 - <<'PY'
+          import json
+          data = json.load(open("outputs/screener_to_engine_latest.json", encoding="utf-8"))
+          print(
+              f"Engine contract ready: data_date={data.get('data_date')} "
+              f"data_integrity={data.get('data_integrity')} "
+              f"candidates={len(data.get('candidates') or [])}"
+          )
+          PY
+          else
+            echo "::warning::outputs/screener_to_engine_latest.json was not produced (scan_result.json missing?)."
+          fi
 
       - name: Generate track and weekly reports when scan succeeded
         run: |
@@ -95,6 +128,8 @@ jobs:
               "macro_degraded": None,
               "finmind_rate_limited_count": None,
               "core_observation_codes": [],
+              "engine_contract_data_date": None,
+              "engine_contract_integrity": None,
           }
           if os.path.exists("outputs/scan_result.json"):
               scan = json.load(open("outputs/scan_result.json", encoding="utf-8"))
@@ -110,10 +145,28 @@ jobs:
                   "finmind_rate_limited_count": di.get("finmind_rate_limited_count"),
                   "core_observation_codes": [x.get("code") for x in (scan.get("core_observation_top3") or [])],
               })
+          if os.path.exists("outputs/screener_to_engine_latest.json"):
+              ec = json.load(open("outputs/screener_to_engine_latest.json", encoding="utf-8"))
+              meta.update({
+                  "engine_contract_data_date": ec.get("data_date"),
+                  "engine_contract_integrity": ec.get("data_integrity"),
+              })
           with open("outputs/run_meta.json", "w", encoding="utf-8") as f:
               json.dump(meta, f, ensure_ascii=False, indent=2)
           print(json.dumps(meta, ensure_ascii=False, indent=2))
           PY
+
+      - name: Upload screener contract artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screener-contract-${{ github.run_id }}
+          retention-days: 90
+          if-no-files-found: warn
+          path: |
+            outputs/screener_to_engine_*.json
+            outputs/run_meta.json
+            outputs/scan_exit_code.txt
 
       - name: Commit and push outputs
         run: |
@@ -128,6 +181,60 @@ jobs:
             git commit -m "chore(scan): update weekly v3.1 outputs (${ts}, rc=${rc}) [skip ci]"
             git push origin HEAD:main
           fi
+
+      - name: Trigger Project 3 position-risk-engine (optional instant dispatch)
+        env:
+          DISPATCH_TOKEN: ${{ secrets.POSITION_ENGINE_DISPATCH_TOKEN }}
+          GH_SOURCE_REPO: ${{ github.repository }}
+          GH_SOURCE_RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ -z "$DISPATCH_TOKEN" ]; then
+            echo "POSITION_ENGINE_DISPATCH_TOKEN is not configured; skipping instant repository_dispatch."
+            echo "Project 3 weekly_risk_engine.yml schedule (Saturday 09:00 Asia/Taipei) will automatically read outputs/screener_to_engine_latest.json."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.request
+
+          rc = int(open("outputs/scan_exit_code.txt", encoding="utf-8").read().strip())
+          data_date = None
+          data_integrity = None
+          if os.path.exists("outputs/screener_to_engine_latest.json"):
+              ec = json.load(open("outputs/screener_to_engine_latest.json", encoding="utf-8"))
+              data_date = ec.get("data_date")
+              data_integrity = ec.get("data_integrity")
+
+          payload = {
+              "event_type": "screener-completed",
+              "client_payload": {
+                  "source_repo": os.environ.get("GH_SOURCE_REPO", ""),
+                  "source_run_id": os.environ.get("GH_SOURCE_RUN_ID", ""),
+                  "scan_exit_code": rc,
+                  "data_date": data_date,
+                  "data_integrity": data_integrity,
+              },
+          }
+          body = json.dumps(payload).encode("utf-8")
+          req = urllib.request.Request(
+              "https://api.github.com/repos/g7637g7637-ops/position-risk-engine/dispatches",
+              data=body,
+              method="POST",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['DISPATCH_TOKEN']}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json",
+                  "User-Agent": "tw-growth-screener-gha",
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print(f"Dispatched screener-completed to position-risk-engine (HTTP {resp.status}).")
+          except urllib.error.HTTPError as exc:
+              err_body = exc.read().decode("utf-8", errors="replace")
+              print(f"::warning::Failed to dispatch position-risk-engine: HTTP {exc.code}: {err_body}", file=sys.stderr)
+              raise SystemExit(1)
+          PY
 
       - name: Fail job on unexpected scan exit code
         run: |
