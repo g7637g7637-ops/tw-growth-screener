@@ -62,6 +62,8 @@ TAIPEI_TZ = dt.timezone(dt.timedelta(hours=8))
 # TWSE & MOPS OpenAPI / RWD Endpoints
 TWSE_DAY_URL = "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"
 TWSE_PE_URL = "https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL"
+TWSE_RWD_MI_INDEX_URL = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={ymd}&type=ALLBUT0999&response=json"
+TWSE_RWD_BWIBBU_URL = "https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?date={ymd}&selectType=ALL&response=json"
 TWSE_MREV_URL = "https://openapi.twse.com.tw/v1/opendata/t187ap05_L"
 TWSE_EPS_URL = "https://openapi.twse.com.tw/v1/opendata/t187ap14_L"
 TWSE_INC_URL = "https://openapi.twse.com.tw/v1/opendata/t187ap06_L_ci"
@@ -748,10 +750,213 @@ def _detect_altered_trading(note_fields: list[Any]) -> bool:
     return any(tok in joined for tok in ("全額交割", "變更交易", "分盤集合競價"))
 
 
-def parse_twse_universe() -> tuple[dict[str, dict[str, Any]], str]:
+def _parse_twse_rwd_change(sign_raw: Any, diff_raw: Any) -> float | None:
+    """Parse signed daily price change from TWSE RWD MI_INDEX HTML sign and diff columns."""
+    sign = re.sub(r"<[^>]+>", "", str(sign_raw or "")).strip()
+    if "X" in sign.upper() or "除" in sign:
+        return None
+    mag = to_float(diff_raw)
+    if mag is None:
+        return None
+    if "-" in sign:
+        return -abs(mag)
+    if "+" in sign:
+        return abs(mag)
+    return mag
+
+
+def _extract_max_iso_date(rows: list[dict[str, Any]], *, common_stocks_only: bool = False) -> str:
+    """Return max ISO trade date from OpenAPI dict rows."""
+    latest = ""
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if common_stocks_only and not is_common_stock(str(r.get("Code", "")).strip()):
+            continue
+        iso = roc_to_iso(r.get("Date", ""))
+        if iso and iso > latest:
+            latest = iso
+    return latest
+
+
+def fetch_twse_rwd_daily_quotes(
+    today_taipei: dt.date | None = None,
+    *,
+    min_date_iso: str = "",
+    lookback_days: int = 7,
+) -> tuple[list[dict[str, Any]], str]:
+    """Fetch latest TWSE daily quotes from RWD MI_INDEX, normalized to STOCK_DAY_ALL dict keys."""
+    anchor = today_taipei or dt.datetime.now(TAIPEI_TZ).date()
+    for offset in range(lookback_days):
+        d = anchor - dt.timedelta(days=offset)
+        if d.weekday() >= 5:
+            continue
+        if min_date_iso and d.isoformat() <= min_date_iso:
+            break
+        ymd = d.strftime("%Y%m%d")
+        try:
+            resp = http_get_json(TWSE_RWD_MI_INDEX_URL.format(ymd=ymd), timeout=15, retries=1)
+            if isinstance(resp, dict) and str(resp.get("stat", "")).upper() == "OK":
+                target_table: dict[str, Any] | None = None
+                for tbl in resp.get("tables") or []:
+                    if not isinstance(tbl, dict):
+                        continue
+                    fields = tbl.get("fields") or []
+                    if "證券代號" in fields and "收盤價" in fields and len(tbl.get("data") or []) > 100:
+                        target_table = tbl
+                        break
+                if target_table is not None:
+                    fields = target_table.get("fields") or []
+                    col = resolve_field_indices(
+                        fields,
+                        {
+                            "code": ["證券代號", "股票代號"],
+                            "name": ["證券名稱", "股票名稱"],
+                            "close": ["收盤價"],
+                            "volume": ["成交股數"],
+                            "value": ["成交金額"],
+                            "sign": ["漲跌(+/-)"],
+                            "diff": ["漲跌價差"],
+                        },
+                        f"TWSE_RWD_MI_INDEX_{ymd}",
+                        optional_keys={"sign", "diff"},
+                    )
+                    iso_date = roc_to_iso(str(resp.get("date") or "")) or d.isoformat()
+                    normalized_rows: list[dict[str, Any]] = []
+                    for row in target_table.get("data") or []:
+                        code = str(safe_row_get(row, col["code"]) or "").strip()
+                        if not code:
+                            continue
+                        sign_val = safe_row_get(row, col["sign"]) if col["sign"] is not None else None
+                        diff_val = safe_row_get(row, col["diff"]) if col["diff"] is not None else None
+                        normalized_rows.append(
+                            {
+                                "Date": iso_date,
+                                "Code": code,
+                                "Name": str(safe_row_get(row, col["name"]) or "").strip(),
+                                "ClosingPrice": safe_row_get(row, col["close"]),
+                                "TradeVolume": safe_row_get(row, col["volume"]),
+                                "TradeValue": safe_row_get(row, col["value"]),
+                                "Change": _parse_twse_rwd_change(sign_val, diff_val),
+                            }
+                        )
+                    if normalized_rows:
+                        return normalized_rows, iso_date
+        except ValueError:
+            raise
+        except Exception as exc:
+            logger.warning("TWSE RWD MI_INDEX fetch failed for %s: %s", ymd, exc)
+        time.sleep(0.3)
+    return [], ""
+
+
+def fetch_twse_rwd_bwibbu(target_date_iso: str) -> tuple[list[dict[str, Any]], str]:
+    """Fetch TWSE valuation ratios from RWD BWIBBU_d, normalized to BWIBBU_ALL dict keys."""
+    ymd = re.sub(r"[^0-9]", "", str(target_date_iso or ""))
+    if len(ymd) != 8:
+        return [], ""
+    try:
+        resp = http_get_json(TWSE_RWD_BWIBBU_URL.format(ymd=ymd), timeout=15, retries=1)
+        if not (isinstance(resp, dict) and str(resp.get("stat", "")).upper() == "OK"):
+            return [], ""
+        rows = resp.get("data") or []
+        if len(rows) <= 100:
+            return [], ""
+        fields = resp.get("fields") or []
+        col = resolve_field_indices(
+            fields,
+            {
+                "code": ["證券代號", "股票代號"],
+                "pe": ["本益比"],
+                "pb": ["股價淨值比"],
+                "div_yield": ["殖利率(%)", "殖利率"],
+            },
+            f"TWSE_RWD_BWIBBU_{ymd}",
+        )
+        iso_date = roc_to_iso(str(resp.get("date") or "")) or target_date_iso
+        normalized_rows: list[dict[str, Any]] = []
+        for row in rows:
+            code = str(safe_row_get(row, col["code"]) or "").strip()
+            if not code:
+                continue
+            normalized_rows.append(
+                {
+                    "Date": iso_date,
+                    "Code": code,
+                    "PEratio": safe_row_get(row, col["pe"]),
+                    "PBratio": safe_row_get(row, col["pb"]),
+                    "DividendYield": safe_row_get(row, col["div_yield"]),
+                }
+            )
+        return normalized_rows, iso_date
+    except ValueError:
+        raise
+    except Exception as exc:
+        logger.warning("TWSE RWD BWIBBU_d fetch failed for %s: %s", ymd, exc)
+        return [], ""
+
+
+def parse_twse_universe(today_taipei: dt.date | None = None) -> tuple[dict[str, dict[str, Any]], str]:
     print("[1/7] Fetching TWSE bulk datasets...", file=sys.stderr)
-    day_rows = http_get_json(TWSE_DAY_URL)
-    pe_rows = http_get_json(TWSE_PE_URL)
+    ref_today = today_taipei or dt.datetime.now(TAIPEI_TZ).date()
+
+    day_rows: list[dict[str, Any]] = []
+    openapi_day_date = ""
+    try:
+        raw_day = http_get_json(TWSE_DAY_URL)
+        if not isinstance(raw_day, list):
+            raise RuntimeError(f"Unexpected TWSE STOCK_DAY_ALL payload type: {type(raw_day).__name__}")
+        day_rows = raw_day
+        openapi_day_date = _extract_max_iso_date(day_rows, common_stocks_only=True)
+    except Exception as exc:
+        logger.warning("TWSE OpenAPI STOCK_DAY_ALL fetch failed: %s", exc)
+
+    effective_day_date = openapi_day_date
+    if not openapi_day_date or openapi_day_date < ref_today.isoformat():
+        rwd_day_rows, rwd_day_date = fetch_twse_rwd_daily_quotes(
+            today_taipei=ref_today,
+            min_date_iso=openapi_day_date,
+        )
+        if rwd_day_rows and rwd_day_date and (not openapi_day_date or rwd_day_date > openapi_day_date):
+            print(
+                f" Using TWSE RWD MI_INDEX fallback date={rwd_day_date} ({len(rwd_day_rows)} rows) "
+                f"instead of OpenAPI date={openapi_day_date or 'NONE'}",
+                file=sys.stderr,
+            )
+            day_rows = rwd_day_rows
+            effective_day_date = rwd_day_date
+
+    if not day_rows:
+        raise RuntimeError(
+            "Failed to fetch TWSE daily quotes from both OpenAPI STOCK_DAY_ALL and RWD MI_INDEX."
+        )
+
+    pe_rows: list[dict[str, Any]] = []
+    openapi_pe_date = ""
+    try:
+        raw_pe = http_get_json(TWSE_PE_URL)
+        if not isinstance(raw_pe, list):
+            raise RuntimeError(f"Unexpected TWSE BWIBBU_ALL payload type: {type(raw_pe).__name__}")
+        pe_rows = raw_pe
+        openapi_pe_date = _extract_max_iso_date(pe_rows)
+    except Exception as exc:
+        logger.warning("TWSE OpenAPI BWIBBU_ALL fetch failed: %s", exc)
+
+    if effective_day_date and (not pe_rows or not openapi_pe_date or openapi_pe_date < effective_day_date):
+        rwd_pe_rows, rwd_pe_date = fetch_twse_rwd_bwibbu(effective_day_date)
+        if rwd_pe_rows and rwd_pe_date and (not openapi_pe_date or rwd_pe_date >= effective_day_date):
+            print(
+                f" Using TWSE RWD BWIBBU_d fallback date={rwd_pe_date} ({len(rwd_pe_rows)} rows) "
+                f"instead of OpenAPI date={openapi_pe_date or 'NONE'}",
+                file=sys.stderr,
+            )
+            pe_rows = rwd_pe_rows
+
+    if not pe_rows:
+        raise RuntimeError(
+            "Failed to fetch TWSE valuation ratios from both OpenAPI BWIBBU_ALL and RWD BWIBBU_d."
+        )
+
     mrev_rows = http_get_json(TWSE_MREV_URL)
     eps_rows = http_get_json(TWSE_EPS_URL)
     inc_rows = http_get_json(TWSE_INC_URL)
