@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-30T00:51:48.133714+08:00",
-  "data_date": "2026-12-28",
+  "generated_at": "2027-01-02T09:42:26.777927+08:00",
+  "data_date": "2026-12-31",
   "data_integrity": "PASS",
   "error_reasons": [],
   "market_regime": {
@@ -18,11 +18,11 @@
       "risk_filter_status": "PASS",
       "etf_premium_discount_pct": null,
       "close_price": 1445.0,
-      "atr_20": 77.75,
+      "atr_20": 75.0,
       "vcp_breakout_trigger": 1475.0,
-      "structural_invalidation_price": 1225.0,
-      "fundamental_thesis": "新藥研發（Tier 1）；混合營收年增 +94.7%；核心EPS成長 +70.7%；毛利率 96.8%；OCF/淨利 1.11；近20日外資買超 36.7 億。",
-      "screener_score": 66.49
+      "structural_invalidation_price": 1235.0,
+      "fundamental_thesis": "新藥研發（Tier 1）；混合營收年增 +94.7%；核心EPS成長 +70.7%；毛利率 96.8%；OCF/淨利 1.11；近20日外資買超 35.8 億。",
+      "screener_score": 67.08
     },
     {
       "ticker": "6770",
@@ -31,26 +31,26 @@
       "correlation_cluster": "TW_SEMI_ELECTRONICS",
       "risk_filter_status": "PASS",
       "etf_premium_discount_pct": null,
-      "close_price": 46.5,
-      "atr_20": 3.28,
-      "vcp_breakout_trigger": 57.7,
+      "close_price": 47.75,
+      "atr_20": 2.88,
+      "vcp_breakout_trigger": 56.8,
       "structural_invalidation_price": 40.55,
-      "fundamental_thesis": "晶圓代工／封測（Tier 2）；混合營收年增 +82.3%；核心EPS成長 +150.0%；毛利率 47.5%；OCF/淨利 1.03；近20日外資買超 5.5 億。",
-      "screener_score": 60.82
+      "fundamental_thesis": "晶圓代工／封測（Tier 2）；混合營收年增 +82.3%；核心EPS成長 +150.0%；毛利率 47.5%；OCF/淨利 1.03；近20日外資買超 8.7 億。",
+      "screener_score": 62.17
     },
     {
-      "ticker": "2059",
-      "name": "川湖",
+      "ticker": "3044",
+      "name": "健鼎",
       "asset_bucket": "SEMI_GROWTH",
       "correlation_cluster": "TW_SEMI_ELECTRONICS",
       "risk_filter_status": "PASS",
       "etf_premium_discount_pct": null,
-      "close_price": 5870.0,
-      "atr_20": 535.75,
-      "vcp_breakout_trigger": 8075.0,
-      "structural_invalidation_price": 5030.0,
-      "fundamental_thesis": "連接器／被動元件（Tier 2）；混合營收年增 +135.0%；核心EPS成長 +150.0%；毛利率 88.2%；OCF/淨利 0.72；近20日外資買超 12.5 億。",
-      "screener_score": 52.81
+      "close_price": 499.5,
+      "atr_20": 31.12,
+      "vcp_breakout_trigger": 545.0,
+      "structural_invalidation_price": 442.5,
+      "fundamental_thesis": "CCL／PCB（Tier 2）；混合營收年增 +84.3%；核心EPS成長 +84.3%；毛利率 34.8%；OCF/淨利 0.57；近20日外資買超 29.5 億。",
+      "screener_score": 58.39
     }
   ]
 }
